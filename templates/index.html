@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Human Development Index Estimator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+  <div class="page">
+
+    <header class="masthead">
+      <p class="eyebrow">Global Development Atlas &middot; Estimation Tool</p>
+      <h1>Human Development Index</h1>
+      <p class="subtitle">Enter a country's core indicators to estimate its development tier — Low, Medium, High, or Very High.</p>
+    </header>
+
+    <main class="grid">
+
+      <!-- ===================== INPUT CONSOLE ===================== -->
+      <section class="panel console" aria-labelledby="console-heading">
+        <h2 id="console-heading" class="panel-title">Country Indicators</h2>
+
+        {% if error %}
+        <div class="alert" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <form method="POST" id="hdi-form" novalidate>
+
+          <div class="dimension">
+            <p class="dimension-label"><span class="dimension-roman">I</span> Health</p>
+
+            {% set f = 'Life_Expectancy' %}
+            {% set meta = feature_meta[f] %}
+            <div class="indicator" data-min="{{ meta.min }}" data-max="{{ meta.max }}">
+              <div class="indicator-head">
+                <label for="{{ f }}">{{ meta.label }}</label>
+                <span class="indicator-unit">{{ meta.unit }}</span>
+              </div>
+              <input type="number" step="{{ meta.step }}" min="{{ meta.min }}" max="{{ meta.max }}"
+                     name="{{ f }}" id="{{ f }}" value="{{ form_values[f] }}"
+                     placeholder="{{ meta.placeholder }}" required
+                     oninput="updateIndicator(this)">
+              <div class="range-track">
+                <div class="range-fill" style="width: {{ indicator_positions[f] or 0 }}%"></div>
+              </div>
+              <div class="range-scale">
+                <span>{{ meta.min | int }}</span>
+                <span>{{ meta.max | int }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="dimension">
+            <p class="dimension-label"><span class="dimension-roman">II</span> Education</p>
+
+            {% for f in ['Mean_Years_Schooling', 'Expected_Years_Schooling'] %}
+            {% set meta = feature_meta[f] %}
+            <div class="indicator" data-min="{{ meta.min }}" data-max="{{ meta.max }}">
+              <div class="indicator-head">
+                <label for="{{ f }}">{{ meta.label }}</label>
+                <span class="indicator-unit">{{ meta.unit }}</span>
+              </div>
+              <input type="number" step="{{ meta.step }}" min="{{ meta.min }}" max="{{ meta.max }}"
+                     name="{{ f }}" id="{{ f }}" value="{{ form_values[f] }}"
+                     placeholder="{{ meta.placeholder }}" required
+                     oninput="updateIndicator(this)">
+              <div class="range-track">
+                <div class="range-fill" style="width: {{ indicator_positions[f] or 0 }}%"></div>
+              </div>
+              <div class="range-scale">
+                <span>{{ meta.min | int }}</span>
+                <span>{{ meta.max | int }}</span>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+
+          <div class="dimension">
+            <p class="dimension-label"><span class="dimension-roman">III</span> Income</p>
+
+            {% set f = 'GNI_per_Capita' %}
+            {% set meta = feature_meta[f] %}
+            <div class="indicator" data-min="{{ meta.min }}" data-max="{{ meta.max }}">
+              <div class="indicator-head">
+                <label for="{{ f }}">{{ meta.label }}</label>
+                <span class="indicator-unit">{{ meta.unit }}</span>
+              </div>
+              <input type="number" step="{{ meta.step }}" min="{{ meta.min }}" max="{{ meta.max }}"
+                     name="{{ f }}" id="{{ f }}" value="{{ form_values[f] }}"
+                     placeholder="{{ meta.placeholder }}" required
+                     oninput="updateIndicator(this)">
+              <div class="range-track">
+                <div class="range-fill" style="width: {{ indicator_positions[f] or 0 }}%"></div>
+              </div>
+              <div class="range-scale">
+                <span>${{ meta.min | int }}</span>
+                <span>${{ meta.max | int }}</span>
+              </div>
+            </div>
+          </div>
+
+          <button type="submit">Estimate Development Tier</button>
+        </form>
+      </section>
+
+      <!-- ===================== RESULT INSTRUMENT ===================== -->
+      <section class="panel instrument" aria-labelledby="instrument-heading">
+        <h2 id="instrument-heading" class="panel-title">Development Scale</h2>
+
+        <div class="gauge">
+          <div class="gauge-zones">
+            {% for tier in category_order %}
+            <div class="gauge-zone zone-{{ tier | lower | replace(' ', '-') }}"></div>
+            {% endfor %}
+          </div>
+          {% if gauge_position is not none %}
+          <div class="gauge-needle" data-target="{{ gauge_position }}" style="left: -8%;"></div>
+          {% endif %}
+        </div>
+        <div class="gauge-labels">
+          {% for tier in category_order %}
+          <span class="{{ 'active' if prediction == tier else '' }}">{{ tier }}</span>
+          {% endfor %}
+        </div>
+
+        {% if prediction %}
+        <div class="result result-{{ prediction | lower | replace(' ', '-') }}">
+          <p class="result-eyebrow">Estimated tier</p>
+          <h3 class="result-tier">{{ prediction }}</h3>
+          {% if confidence is not none %}
+          <p class="result-confidence">{{ confidence }}% model confidence</p>
+          {% endif %}
+          <p class="result-description">{{ description }}</p>
+        </div>
+        {% else %}
+        <div class="result result-empty">
+          <p>Fill in the four indicators and run an estimate to see where this country falls on the scale.</p>
+        </div>
+        {% endif %}
+
+        <div class="signal">
+          <p class="signal-title">Indicator Influence</p>
+          {% for f, weight in feature_importance.items() | sort(attribute='1', reverse=true) %}
+          <div class="signal-row">
+            <span class="signal-label">{{ feature_meta[f].label }}</span>
+            <div class="signal-track">
+              <div class="signal-fill" style="width: {{ (weight * 100) | round(1) }}%"></div>
+            </div>
+            <span class="signal-value">{{ (weight * 100) | round | int }}%</span>
+          </div>
+          {% endfor %}
+          <p class="signal-note">Share of the model's decision each indicator carries, based on a Random Forest classifier trained on 1,500 country-year records.</p>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="site-footer">
+      <p>Estimates are generated by a statistical model trained on historical indicators and are illustrative only — not an official HDI ranking.</p>
+    </footer>
+
+  </div>
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

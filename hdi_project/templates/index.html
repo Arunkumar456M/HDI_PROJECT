@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Human Development Index Predictor</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="container">
+    <h1>Human Development Index (HDI) Predictor</h1>
+    <p class="subtitle">
+      Enter a country's indicators to predict its HDI development category.
+    </p>
+
+    <form method="POST">
+      <label for="Life_Expectancy">Life Expectancy at Birth (years)</label>
+      <input type="number" step="0.01" min="0" max="100" name="Life_Expectancy" id="Life_Expectancy"
+             value="{{ form_values['Life_Expectancy'] }}" placeholder="e.g. 72.5" required>
+
+      <label for="Mean_Years_Schooling">Mean Years of Schooling</label>
+      <input type="number" step="0.01" min="0" max="20" name="Mean_Years_Schooling" id="Mean_Years_Schooling"
+             value="{{ form_values['Mean_Years_Schooling'] }}" placeholder="e.g. 8.2" required>
+
+      <label for="Expected_Years_Schooling">Expected Years of Schooling</label>
+      <input type="number" step="0.01" min="0" max="25" name="Expected_Years_Schooling" id="Expected_Years_Schooling"
+             value="{{ form_values['Expected_Years_Schooling'] }}" placeholder="e.g. 13.0" required>
+
+      <label for="GNI_per_Capita">GNI per Capita (PPP $)</label>
+      <input type="number" step="0.01" min="0" name="GNI_per_Capita" id="GNI_per_Capita"
+             value="{{ form_values['GNI_per_Capita'] }}" placeholder="e.g. 15000" required>
+
+      <button type="submit">Predict HDI Category</button>
+    </form>
+
+    {% if prediction %}
+    <div class="result {{ 'error' if prediction == 'Error' else prediction|lower|replace(' ', '-') }}">
+      {% if prediction != 'Error' %}
+        <h2>Predicted Category: {{ prediction }}</h2>
+      {% else %}
+        <h2>{{ prediction }}</h2>
+      {% endif %}
+      <p>{{ description }}</p>
+    </div>
+    {% endif %}
+  </div>
+</body>
+</html>
